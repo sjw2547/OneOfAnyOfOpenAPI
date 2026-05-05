@@ -21,7 +21,7 @@
     <api.specfile.name>openapi.yaml</api.specfile.name>
 
     <dependency-plugin.version>3.8.1</dependency-plugin.version>
-    <openapi-plugin.version>7.23.0-SNAPSHOT</openapi-plugin.version>
+    <openapi-plugin.version>7.22.0</openapi-plugin.version>
     <resources-plugin.version>3.3.1</resources-plugin.version>
   </properties>
   <dependencyManagement>
