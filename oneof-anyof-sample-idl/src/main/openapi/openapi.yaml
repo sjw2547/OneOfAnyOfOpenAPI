@@ -1,0 +1,216 @@
+openapi: 3.1.0
+info:
+  title: Payment & Search API
+  version: 1.0.0
+  description: >
+    Demonstrates oneOf (exactly one schema must match)
+    and anyOf (one or more schemas must match).
+
+paths:
+  /payments:
+    post:
+      summary: Submit a payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payment'
+      responses:
+        '201':
+          description: Payment accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentReceipt'
+        '422':
+          description: Validation error
+
+  /products/search:
+    post:
+      summary: Search products with filters
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+
+components:
+  schemas:
+
+    # ──────────────────────────────────────────────
+    # oneOf — the payload must match EXACTLY ONE of
+    # the listed schemas. Validators will reject a
+    # body that satisfies two or more of them.
+    # ──────────────────────────────────────────────
+    Payment:
+      description: >
+        A payment using exactly one method.
+        Sending both card_number and account_number
+        is an error because it would match multiple schemas.
+      oneOf:
+        - $ref: '#/components/schemas/CardPayment'
+        - $ref: '#/components/schemas/BankPayment'
+        - $ref: '#/components/schemas/CryptoPayment'
+      discriminator:
+        propertyName: method
+        mapping:
+          card:   '#/components/schemas/CardPayment'
+          bank:   '#/components/schemas/BankPayment'
+          crypto: '#/components/schemas/CryptoPayment'
+
+    CardPayment:
+      type: object
+      required: [method, card_number, expiry, cvv]
+      properties:
+        method:
+          type: string
+          enum: [card]
+        card_number:
+          type: string
+          pattern: '^\d{16}$'
+        expiry:
+          type: string
+          pattern: '^\d{2}/\d{2}$'
+        cvv:
+          type: string
+          pattern: '^\d{3,4}$'
+
+    BankPayment:
+      type: object
+      required: [method, account_number, sort_code]
+      properties:
+        method:
+          type: string
+          enum: [bank]
+        account_number:
+          type: string
+        sort_code:
+          type: string
+          pattern: '^\d{2}-\d{2}-\d{2}$'
+        reference:
+          type: string
+
+    CryptoPayment:
+      type: object
+      required: [method, wallet_address, network]
+      properties:
+        method:
+          type: string
+          enum: [crypto]
+        wallet_address:
+          type: string
+        network:
+          type: string
+          enum: [bitcoin, ethereum, solana]
+        amount_crypto:
+          type: number
+          minimum: 0
+
+    # ──────────────────────────────────────────────
+    # anyOf — the payload must match ONE OR MORE of
+    # the listed schemas. Combining filters is valid
+    # and expected.
+    # ──────────────────────────────────────────────
+    SearchRequest:
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+          minLength: 1
+        filters:
+          description: >
+            Apply any combination of filters.
+            At least one sub-schema must be satisfied,
+            but matching several at once is fine.
+          anyOf:
+            - $ref: '#/components/schemas/PriceFilter'
+            - $ref: '#/components/schemas/DateFilter'
+            - $ref: '#/components/schemas/CategoryFilter'
+
+    PriceFilter:
+      type: object
+      properties:
+        min_price:
+          type: number
+          minimum: 0
+        max_price:
+          type: number
+          minimum: 0
+      anyOf:
+        - required: [min_price]
+        - required: [max_price]
+
+    DateFilter:
+      type: object
+      properties:
+        from_date:
+          type: string
+          format: date
+        to_date:
+          type: string
+          format: date
+      anyOf:
+        - required: [from_date]
+        - required: [to_date]
+
+    CategoryFilter:
+      type: object
+      required: [tags]
+      properties:
+        tags:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        match_all:
+          type: boolean
+          default: false
+          description: If true, product must have ALL tags; otherwise ANY tag matches.
+
+    # ──────────────────────────────────────────────
+    # Response schemas
+    # ──────────────────────────────────────────────
+    PaymentReceipt:
+      type: object
+      required: [transaction_id, status, timestamp]
+      properties:
+        transaction_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, completed, failed]
+        timestamp:
+          type: string
+          format: date-time
+
+    Product:
+      type: object
+      required: [id, name, price]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        price:
+          type: number
+        tags:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
